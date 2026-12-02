@@ -10,6 +10,7 @@
 #include "shader_compiler.h"
 #include "../linux_threads.h"
 
+#include "constant_array_fix.h"
 #include "paths.h"
 
 #include <rex/cvar.h>
@@ -183,8 +184,21 @@ bool Run(const std::vector<std::string>& args) {
 #endif
 }
 
+// The sun passes' constant arrays (constant_array_fix.h), fixed in the HLSL file before DXC.
+bool WidenConstantArraysInFile(const fs::path& hlsl) {
+  std::ifstream in(hlsl);
+  std::stringstream ss;
+  ss << in.rdbuf();
+  in.close();
+  std::string text = ss.str();
+  if (!gtav::native::WidenConstantArrays(text)) return false;
+  std::ofstream(hlsl, std::ios::trunc) << text;
+  return true;
+}
+
 // HLSL -> <spirv>/<name>.spv with the same DXC arguments as the offline census.
 bool CompileHlsl(const fs::path& hlsl, const std::string& name, bool pixel) {
+  if (WidenConstantArraysInFile(hlsl)) REXLOG_INFO("[native] shader {}: constant array accessors widened", name);
   const fs::path spirv = SpirvDirPath();
   const fs::path tmp = spirv / (name + ".spv.tmp"), out = spirv / (name + ".spv");
   const fs::path dxc = DxcPath();
