@@ -232,7 +232,10 @@ REXCVAR_DEFINE_BOOL(gtav_native_point_float32, GTAV_POINT_FLOAT32_DEFAULT, "GTAV
                     "without linear filtering for R32F / D32)");
 // Android: 0.75 (GPU -4..9 ms a frame on the throttled S23 FE; the SPIR-V there carries the constant).
 // iPhone: 0.75 too (13 mini: the 4-target G-buffer pass 9.9 -> 2.2 ms; owner: smoother, looks fine).
-#if GTAV_MOBILE
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+// iPhone 17 (A19): the Xbox's own 1280x720 holds 30 fps; the menu's Anti-aliasing goes 0.75-1.5.
+#define GTAV_RENDER_SCALE_DEFAULT 1.0
+#elif GTAV_MOBILE
 #define GTAV_RENDER_SCALE_DEFAULT 0.75
 #else
 #define GTAV_RENDER_SCALE_DEFAULT 1.0
