@@ -49,6 +49,8 @@ setup window again (for example after moving your discs, or to repair the instal
 F1 in game opens the settings menu (fullscreen, resolution, frame rate limit, VSync, controls,
 Create bug report); with a controller, RB + Back. Keyboard and mouse use GTA V PC's default keys.
 Keyboard: Space = A, Backspace = B, Return = Start, WASD = left stick, arrows = right stick.
+The game takes the mouse while its window is in front: Control+Command gives it back to macOS,
+and a click in the game window takes it again.
 Logs: <game folder>/data/logs (gtav.log for the game, install.log for setup).
 
 iPhone (experimental)
