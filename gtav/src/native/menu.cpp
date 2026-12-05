@@ -119,7 +119,12 @@ void ApplyPreset(bool best) {
 #else
   SetBool("gtav_native_tile_penumbra_all", best);
 #endif
+#if GTAV_MENU_PHONE
+  // Phones compile a new pipeline in ~150 ms: in the foreground that was a hitch per new object.
+  SetBool("gtav_native_async_pipelines", true);
+#else
   SetBool("gtav_native_async_pipelines", !best);
+#endif
 #if defined(__APPLE__) && TARGET_OS_IPHONE
   // iPhone 13 mini, 11-27, same-run A/B standing: 6 | 4 ms = 21.8 | 22.3 fps, b ahead in 1 of 3
   // report lines. Nothing to gain there, so the tested value stays in both presets.
