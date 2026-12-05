@@ -82,4 +82,18 @@ in Vespucci and Strawberry with both.
 
 ## Source and checks
 
-SOURCE_CHECKS
+- Built from branch `max-perf` at the tag `v0.6.0-linux` in the Ubuntu 22.04 container (GLIBC 2.35
+  / GLIBCXX 3.4.32). Complete corresponding source: `gtav-recomp-src-v0.6.0.tar.xz` (this project,
+  the ReXGlue SDK with every submodule, XenosRecomp and plume at the commits the binaries were built
+  from; our changes are the `*.patch` files).
+- The package's `ios/` folder is still 0.5.0's iPhone app shell (the Mac builds the 0.6.0 one).
+- Checked on Linux (RTX 4050): unattended install from the tarball (generated code matches the
+  reference build, 811 files), new game and an old save on the new runtime, the update from
+  0.5.0's shaders, A/B performance against 0.5.0, taint scans of the package and the unpacked APK
+  (0 failing). Not run on a phone here.
+
+| file | SHA-256 |
+|---|---|
+| `gtav-recomp-linux-x64.tar.gz` | `4a39edc429d96e6bf7fb452fbe0283313eea6c72e9b1b7921ce3b9a2a154f89f` |
+| `GTAV.apk` | `4ad1217592f56ce0c75e181c0c40d241c7fc82fafead2568c014f53c04fdd5f2` |
+| `gtav-recomp-src-v0.6.0.tar.xz` | `4cd607bec5a17b9d67b1b2d22174e4abf847536af761c318c30af37499555062` |
