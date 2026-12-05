@@ -67,7 +67,10 @@ for the full steps and requirements).
 
 ## Performance
 
-PERF_TABLE
+No slower than 0.5.0. Every change was measured against 0.5.0 on the same machine (RTX 4050
+laptop, Linux, uncapped, same save): the renderer's CPU time per draw is the same (2.5 µs), GPU
+time per frame within 3 % (4.7 / 4.8 ms; the sun's light and shadows are now drawn), 118-145 fps
+in Vespucci and Strawberry with both.
 
 ## Known issues
 

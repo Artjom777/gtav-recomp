@@ -429,7 +429,22 @@ bool ShaderOnDisk(const std::string& name) {
   return g_present.count(name) != 0;
 }
 
+// Once, before the first shader is translated or the backend reads the folder: the game creates
+// (and this file translates) its first shaders before the renderer's backend starts, so a check
+// in the backend alone deleted fresh SPIR-V that g_present already listed (draws then missing).
+void PrepareSpirvDir() {
+  static std::once_flag once;
+  std::call_once(once, [] {
+    // Only where shaders are translated here: a precompiled set (iPhone) comes with its own app.
+    if (!REXCVAR_GET(gtav_native_compile)) return;
+    if (RefreshSpirvDir(SpirvDirPath()))
+      REXLOG_INFO("[native] shaders from an older translation removed: they are translated again on use ({})",
+                  kSpirvStamp);
+  });
+}
+
 static void IntakeWorker() {
+  PrepareSpirvDir();
   for (;;) {
     Intake item;
     {
@@ -471,13 +486,6 @@ static void IntakeWorker() {
   }
 }
 
-void PrepareSpirvDir() {
-  // Only where shaders are translated here: a precompiled set (iPhone) comes with its own app.
-  if (!REXCVAR_GET(gtav_native_compile)) return;
-  if (RefreshSpirvDir(SpirvDirPath()))
-    REXLOG_INFO("[native] shaders from an older translation removed: they are translated again on use ({})",
-                kSpirvStamp);
-}
 
 void OnShaderCreated(const uint8_t* container, size_t size, uint64_t hash, bool pixel) {
   if (!REXCVAR_GET(gtav_native_compile) && !REXCVAR_GET(gtav_native_save_missing_shaders)) return;
