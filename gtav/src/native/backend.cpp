@@ -1,6 +1,7 @@
 // gtav - native renderer backend (see backend.h).
 
 #include "backend.h"
+#include "cpu_topology.h"
 
 #include "capture.h"
 #include "deferred_list.h"
@@ -620,7 +621,7 @@ class StreamConverter {
         if (int n = int(sysconf(_SC_NPROCESSORS_CONF)); n >= 4) {
           cpu_set_t set;
           CPU_ZERO(&set);
-          for (int c = 0; c < n / 2; c++) CPU_SET(c, &set);
+          for (int c = 0; c < gtav::cpu::FirstFastCpu(); c++) CPU_SET(c, &set);
           sched_setaffinity(0, sizeof(set), &set);
         }
 #endif
@@ -1814,7 +1815,7 @@ class HashPool {
         if (int n = int(sysconf(_SC_NPROCESSORS_CONF)); n >= 4) {
           cpu_set_t set;
           CPU_ZERO(&set);
-          for (int i = 0; i < n / 2; i++) CPU_SET(i, &set);
+          for (int i = 0; i < gtav::cpu::FirstFastCpu(); i++) CPU_SET(i, &set);
           sched_setaffinity(0, sizeof(set), &set);
         }
 #endif
