@@ -11,6 +11,7 @@
 #include "../linux_threads.h"
 
 #include "constant_array_fix.h"
+#include "spirv_stamp.h"
 #include "paths.h"
 
 #include <rex/cvar.h>
@@ -468,6 +469,14 @@ static void IntakeWorker() {
       g_done_cv.notify_all();
     }
   }
+}
+
+void PrepareSpirvDir() {
+  // Only where shaders are translated here: a precompiled set (iPhone) comes with its own app.
+  if (!REXCVAR_GET(gtav_native_compile)) return;
+  if (RefreshSpirvDir(SpirvDirPath()))
+    REXLOG_INFO("[native] shaders from an older translation removed: they are translated again on use ({})",
+                kSpirvStamp);
 }
 
 void OnShaderCreated(const uint8_t* container, size_t size, uint64_t hash, bool pixel) {
