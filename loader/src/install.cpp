@@ -66,6 +66,7 @@ extern char** environ;
 
 #include "sources.h"
 #include "../../gtav/src/native/adreno_shader_fix.h"
+#include "../../gtav/src/native/constant_array_fix.h"
 
 namespace fs = std::filesystem;
 
@@ -1644,6 +1645,9 @@ class Installer {
           xr.Poll(INFINITE) != 0)
         return false;
       std::string text = ReadText(hlsl);
+      // Constant arrays shorter than they declare (the sun passes' deferredLightParams: no direct
+      // sunlight, no sun shadows); the desktop compiler applies the same fix (constant_array_fix.h).
+      gtav::native::WidenConstantArrays(text);
       if (android || !kNoUboIos.count(name)) {
         std::string err;
         if (!gtav::adreno::UboConstants(text, &err)) {

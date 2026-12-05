@@ -5182,7 +5182,7 @@ struct Backend::Impl {
         const bool inline_data = d.is_inline && e.stream == 0;
         if (tried[e.stream] || inline_data || sb.offset) continue;
         tried[e.stream] = true;
-        rec.raw[e.stream] = ResolvedMemory(list, sb.address);
+        rec.raw[e.stream] = ResolvedMemory(list, sb.address, sb.endian);
       }
       if (dumping) DumpIndirect(d, rec.raw);
     }
@@ -6173,6 +6173,7 @@ struct Backend::Impl {
   struct MemoryImage {
     std::unique_ptr<RenderBuffer> buffer;
     uint64_t gpu = 0, size = 0, serial = 0;
+    uint32_t endian = 0;  // the swap the image was written with (see ResolvedMemory)
   };
   std::unordered_map<uint32_t, MemoryImage> memory_images;
 
@@ -6286,14 +6287,22 @@ struct Backend::Impl {
 
   // Device address of the guest-layout copy of the latest resolve to `address`, or 0 when there
   // is none (or its format is not handled): callers then read guest memory.
-  uint64_t ResolvedMemory(RenderCommandList* list, uint32_t address) {
+  //
+  // `fetch_endian`: the endian of the vertex fetch that reads the copy. Formats of 16-bit halves
+  // are swapped with it instead of the texture's: the resolve's fetch constant says 8in16, the
+  // tiled lighting's vertex fetch says 8in32, and written 8in16 every 32-bit word came out with
+  // its halves exchanged. The sun passes then read their tile record (visibility, penumbra flag)
+  // as (flag, visibility): every tile took a uniform-lit variant and no sun shadow was drawn
+  // (the mask was right, the per-pixel variants never ran).
+  uint64_t ResolvedMemory(RenderCommandList* list, uint32_t address, uint32_t fetch_endian) {
     auto latest = resolved_latest.find(address);
     if (latest == resolved_latest.end() || !memory_pipeline) return 0;
     ResolvedTexture& r = resolved[latest->second];
     GuestLayout g;
     if (!GuestLayoutOf(r, &g)) return 0;
+    if (g.mode == 0 || g.mode == 3) g.endian = fetch_endian & 3;  // 16_16_16_16_FLOAT, 16_16_FLOAT
     auto& m = memory_images[address];
-    if (m.buffer && m.serial == r.serial && m.size >= g.size) return m.gpu;
+    if (m.buffer && m.serial == r.serial && m.size >= g.size && m.endian == g.endian) return m.gpu;
     if (!m.buffer || m.size < g.size) {
       if (m.buffer) dead_buffers.push_back(std::move(m.buffer));
       m.buffer = device->createBuffer(RenderBufferDesc::DefaultBuffer(
@@ -6302,6 +6311,7 @@ struct Backend::Impl {
       m.size = g.size;
     }
     m.serial = r.serial;
+    m.endian = g.endian;
     WriteGuestLayout(list, r, g, m.buffer.get(), m.gpu);
     if (dumping) {
       const uint64_t offset = (dump_raw_used + 255) & ~255ull;
