@@ -76,6 +76,7 @@ namespace {
 
 #ifdef _WIN32
 constexpr wchar_t kInstalledMarker[] = L"data\\installed.txt";
+constexpr wchar_t kBuiltMarker[] = L"data\\game_built.txt";
 constexpr wchar_t kGameExe[] = L"gtav_fast.exe";
 constexpr wchar_t kGameLib[] = L"gtav_game.dll";
 constexpr wchar_t kCodegenExe[] = L"rexgluerd.exe";
@@ -83,6 +84,7 @@ constexpr wchar_t kClang[] = L"clang++.exe";
 constexpr wchar_t kObjExt[] = L".obj";
 #elif defined(__APPLE__)
 constexpr wchar_t kInstalledMarker[] = L"data/installed.txt";
+constexpr wchar_t kBuiltMarker[] = L"data/game_built.txt";
 constexpr wchar_t kGameExe[] = L"gtav_fast";
 constexpr wchar_t kGameLib[] = L"gtav_game.dylib";
 constexpr wchar_t kCodegenExe[] = L"rexglue";
@@ -90,6 +92,7 @@ constexpr wchar_t kClang[] = L"clang++";
 constexpr wchar_t kObjExt[] = L".o";
 #else
 constexpr wchar_t kInstalledMarker[] = L"data/installed.txt";
+constexpr wchar_t kBuiltMarker[] = L"data/game_built.txt";
 constexpr wchar_t kGameExe[] = L"gtav_fast";
 constexpr wchar_t kGameLib[] = L"gtav_game.so";
 constexpr wchar_t kCodegenExe[] = L"rexglue";
@@ -247,6 +250,15 @@ bool HashFile(const fs::path& p, std::string* hex, uint64_t* size) {
   *hex = h.Hex();
   if (size) *size = total;
   return true;
+}
+
+// The game library binds to gtav_fast's hooks by name: one built for another version of the
+// package fails to load ("entry point ... could not be located", #96, after unzipping a new version
+// over an installed one). data/game_built.txt records the gtav_fast it was built for.
+std::string BuiltForLine(const fs::path& root) {
+  std::string sha;
+  uint64_t size = 0;
+  return HashFile(root / kGameExe, &sha, &size) ? "gtav_fast " + sha : std::string();
 }
 
 // Writes a file through a .part name and renames it into place when complete.
@@ -694,12 +706,42 @@ class Installer {
     if (!ReviewMismatches()) return false;
     if (!Codegen() || !CheckGenerated() || !Compile() || !Link()) return Fail();
 
+    std::ofstream(home_ / kBuiltMarker) << BuiltForLine(root_) << "\n";
     std::ofstream(home_ / kInstalledMarker) << kInstallVersion << "\n";
     fs::remove_all(BuildDir(), ec);
     fs::remove(data_ / L"install_state.txt", ec);
     ui_.Progress(1.0);
     ui_.Stage(L"Done. Press Play.");
     Log(L"---- install finished");
+    return true;
+  }
+
+  // A new version of the package over an installed game (Windows, Linux): the game files stay, the
+  // game library is built again for this gtav_fast from the installed executable and patch.
+  bool RunRebuild(std::wstring* error) {
+    error_ = error;
+    std::error_code ec;
+    fs::create_directories(data_ / L"logs", ec);
+    log_.open(data_ / L"logs" / L"install.log", std::ios::app);
+    Log(L"---- rebuilding the game code for this version");
+    if (!Preflight(root_, error)) return false;
+    if (!expected_.Load(root_ / L"tools" / L"game_dll" / L"expected.txt", error)) return false;
+    ui_.Stage(L"Checking the installed game executable...");
+    for (const char* f : {"default.xex", "default.xexp"}) {
+      const Expected* exp = Find(std::string(f) == "default.xex" ? expected_.disc2 : expected_.tu, f);
+      std::string sha;
+      uint64_t size = 0;
+      if (!exp || !HashFile(data_ / L"game" / Widen(f), &sha, &size) || sha != exp->sha256)
+        return SetError(L"The installed " + Widen(f) + L" is missing or changed. Pick your discs and title "
+                        L"update and press Install.");
+    }
+    ui_.Progress(kCopyEnd);
+    if (!Codegen() || !CheckGenerated() || !Compile() || !Link()) return Fail();
+    std::ofstream(home_ / kBuiltMarker) << BuiltForLine(root_) << "\n";
+    fs::remove_all(BuildDir(), ec);
+    ui_.Progress(1.0);
+    ui_.Stage(L"Done. Press Play.");
+    Log(L"---- game code rebuilt");
     return true;
   }
 
@@ -1883,6 +1925,17 @@ bool IsInstalled(const fs::path& root) {
   std::ifstream f(root / kInstalledMarker);
   std::string line;
   return std::getline(f, line) && line == kInstallVersion;
+}
+
+bool IsGameCodeCurrent(const fs::path& root) {
+  std::ifstream f(root / kBuiltMarker);
+  std::string line;
+  return std::getline(f, line) && !line.empty() && line == BuiltForLine(root);
+}
+
+bool RunRebuild(const fs::path& root, InstallUi& ui, std::wstring* error) {
+  Installer inst(root, root, InstallInputs{}, ui);
+  return inst.RunRebuild(error);
 }
 
 #ifdef __APPLE__
