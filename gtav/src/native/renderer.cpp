@@ -313,10 +313,26 @@ class Renderer {
   static inline bool win_mouse_locked_ = false;   // window thread: pointer hidden + clipped (mouse look)
   // --mnk_mouse: hide the pointer and pin it to the window's centre while the game window is in
   // front and the menu is closed; raw input (WM_INPUT) carries the motion.
+  // Raw mouse input goes to one window per process. The SDK's SDL window takes it for SDL's input
+  // thread when mouse look starts there (SDL_SetWindowRelativeMouseMode) and removes it when that
+  // stops: WM_INPUT then never reaches this window and the camera does not turn, while the buttons
+  // (window messages) still work (#93, #89). While the pointer is locked it is claimed back.
+  static void ClaimRawMouse(HWND hwnd) {
+    RAWINPUTDEVICE list[16];
+    UINT n = 16;
+    const UINT got = GetRegisteredRawInputDevices(list, &n, sizeof(RAWINPUTDEVICE));
+    if (got != UINT(-1))
+      for (UINT i = 0; i < got; i++)
+        if (list[i].usUsagePage == 0x01 && list[i].usUsage == 0x02 && list[i].hwndTarget == hwnd) return;
+    RAWINPUTDEVICE mouse{0x01, 0x02, 0, hwnd};
+    RegisterRawInputDevices(&mouse, 1, sizeof(mouse));
+  }
+
   static void UpdateWinMouseLock(HWND hwnd) {
     const bool want = MnkMode() && rex::cvar::GetFlagByName("mnk_mouse") == "true" && !menu::IsOpen() &&
                       GetForegroundWindow() == hwnd && !IsIconic(hwnd);
     if (want) {
+      ClaimRawMouse(hwnd);
       RECT rc;
       GetClientRect(hwnd, &rc);
       POINT c{(rc.right - rc.left) / 2, (rc.bottom - rc.top) / 2};
