@@ -3,10 +3,10 @@ name: Android APK (clean shell)
 on:
   workflow_dispatch:
     inputs:
-      source_ref:
-        description: Branch, tag, or commit in this fork to build (for example v0.6.0-linux)
+      source_archive_url:
+        description: Author-provided complete source archive URL for the Android build
         required: true
-        default: v0.6.0-linux
+        default: https://github.com/andrewnakas/gtav-recomp/releases/download/v0.6.0-linux/gtav-recomp-src-v0.6.0.tar.xz
         type: string
 
 permissions:
@@ -16,12 +16,11 @@ jobs:
   build-apk:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    env:
+      SOURCE_ROOT: ${{ runner.temp }}/source/gtav-recomp-src/gtav-recomp
     steps:
-      - name: Check out selected source
+      - name: Check out workflow
         uses: actions/checkout@v4
-        with:
-          repository: andrewnakas/gtav-recomp
-          ref: ${{ inputs.source_ref }}
 
       - name: Install host tools
         run: |
@@ -50,25 +49,33 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
           EOF
 
-      - name: Fetch and patch ReXGlue SDK
+      - name: Download complete source and prepare dependencies
+        env:
+          SOURCE_ARCHIVE_URL: ${{ inputs.source_archive_url }}
         run: |
-          git clone --depth 1 --branch v0.10.0 --recurse-submodules \
-            https://github.com/rexglue/rexglue-sdk.git rexglue-sdk
-          git -C rexglue-sdk apply "$GITHUB_WORKSPACE/rexglue-sdk-gtav-linux.patch"
-
-      - name: Fetch and patch Plume
-        run: |
-          git clone --depth 1 --recurse-submodules \
-            https://github.com/zolaware/plume.git thirdparty/plume
-          git -C thirdparty/plume apply "$GITHUB_WORKSPACE/plume-gtav.patch"
+          mkdir -p "$RUNNER_TEMP/source"
+          curl --fail --location --retry 3 \
+            "$SOURCE_ARCHIVE_URL" \
+            --output "$RUNNER_TEMP/source.tar.xz"
+          tar -xJf "$RUNNER_TEMP/source.tar.xz" -C "$RUNNER_TEMP/source"
+          ARCHIVE_ROOT="$RUNNER_TEMP/source/gtav-recomp-src"
+          mv "$ARCHIVE_ROOT/rexglue-sdk" "$SOURCE_ROOT/rexglue-sdk"
+          mkdir -p "$SOURCE_ROOT/thirdparty"
+          mv "$ARCHIVE_ROOT/plume" "$SOURCE_ROOT/thirdparty/plume"
+          git -C "$SOURCE_ROOT/rexglue-sdk" apply \
+            "$SOURCE_ROOT/rexglue-sdk-gtav-linux.patch"
+          git -C "$SOURCE_ROOT/thirdparty/plume" apply \
+            "$SOURCE_ROOT/plume-gtav.patch"
 
       - name: Build Android SDK runtime
         run: tools/android/build_sdk.sh
+        working-directory: ${{ runner.temp }}/source/gtav-recomp-src/gtav-recomp
 
       - name: Build Android app shell
+        working-directory: ${{ runner.temp }}/source/gtav-recomp-src/gtav-recomp
         run: |
           source "$HOME/android-tools/env.sh"
-          SDK="$GITHUB_WORKSPACE/rexglue-sdk/out/install/android-arm64"
+          SDK="$SOURCE_ROOT/rexglue-sdk/out/install/android-arm64"
           cmake -S gtav -B build/android-dll -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 \
