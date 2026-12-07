@@ -56,6 +56,12 @@ jobs:
             https://github.com/rexglue/rexglue-sdk.git rexglue-sdk
           git -C rexglue-sdk apply "$GITHUB_WORKSPACE/rexglue-sdk-gtav-linux.patch"
 
+      - name: Fetch and patch Plume
+        run: |
+          git clone --depth 1 --recurse-submodules \
+            https://github.com/zolaware/plume.git thirdparty/plume
+          git -C thirdparty/plume apply "$GITHUB_WORKSPACE/plume-gtav.patch"
+
       - name: Build Android SDK runtime
         run: tools/android/build_sdk.sh
 
