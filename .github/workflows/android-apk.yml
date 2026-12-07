@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      SOURCE_ROOT: ${{ runner.temp }}/source/gtav-recomp-src/gtav-recomp
+      SOURCE_ROOT: ${{ github.workspace }}/.source/gtav-recomp-src/gtav-recomp
     steps:
       - name: Check out workflow
         uses: actions/checkout@v4
@@ -53,12 +53,12 @@ jobs:
         env:
           SOURCE_ARCHIVE_URL: ${{ inputs.source_archive_url }}
         run: |
-          mkdir -p "$RUNNER_TEMP/source"
+          mkdir -p "$GITHUB_WORKSPACE/.source"
           curl --fail --location --retry 3 \
             "$SOURCE_ARCHIVE_URL" \
-            --output "$RUNNER_TEMP/source.tar.xz"
-          tar -xJf "$RUNNER_TEMP/source.tar.xz" -C "$RUNNER_TEMP/source"
-          ARCHIVE_ROOT="$RUNNER_TEMP/source/gtav-recomp-src"
+            --output "$GITHUB_WORKSPACE/.source/source.tar.xz"
+          tar -xJf "$GITHUB_WORKSPACE/.source/source.tar.xz" -C "$GITHUB_WORKSPACE/.source"
+          ARCHIVE_ROOT="$GITHUB_WORKSPACE/.source/gtav-recomp-src"
           mv "$ARCHIVE_ROOT/rexglue-sdk" "$SOURCE_ROOT/rexglue-sdk"
           mkdir -p "$SOURCE_ROOT/thirdparty"
           mv "$ARCHIVE_ROOT/plume" "$SOURCE_ROOT/thirdparty/plume"
@@ -69,10 +69,10 @@ jobs:
 
       - name: Build Android SDK runtime
         run: tools/android/build_sdk.sh
-        working-directory: ${{ runner.temp }}/source/gtav-recomp-src/gtav-recomp
+        working-directory: ${{ env.SOURCE_ROOT }}
 
       - name: Build Android app shell
-        working-directory: ${{ runner.temp }}/source/gtav-recomp-src/gtav-recomp
+        working-directory: ${{ env.SOURCE_ROOT }}
         run: |
           source "$HOME/android-tools/env.sh"
           SDK="$SOURCE_ROOT/rexglue-sdk/out/install/android-arm64"
